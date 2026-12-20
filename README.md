@@ -19,6 +19,12 @@ Camera access is requested on demand for live scanning on the exact `https://cla
 
 The server must provide `POST /api/android/enroll` and `POST /api/android/refresh`, documented in Pandemonium's `docs/operations/control.md`. The client sends `X-Pandemonium-Client: android`, the WebView user agent, and the binding cookie. Enrollment additionally sends the valid access cookie. Success returns expiry metadata; refresh installs the returned HttpOnly cookies.
 
+## Personal Life
+
+Open **Personal Life** from the app navigation after signing in. **Today** shows the next task and lets you complete it or supply a photo when proof is required. **Scale history** supports manual entry and lets you review suggested readings before saving. **Rewards** shows the points and euro amount before confirmation and keeps pending transfers visible.
+
+Personal Life uses the existing Android session and requires the server's owner-only Personal Life API. The app creates no offline history of images or scale readings.
+
 ## Mail and calendar widgets
 
 Mail and Calendar are native, resizable, scrolling home-screen widgets with a
