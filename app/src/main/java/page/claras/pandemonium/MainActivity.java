@@ -34,6 +34,7 @@ import android.widget.Toast;
 public final class MainActivity extends Activity {
     private static final String HOME = "https://claras.page/ui";
     private static final String OPEN_WORK = "page.claras.pandemonium.OPEN_WORK";
+    private static final int OPEN_PERSONAL_LIFE = 82;
     private boolean pendingWork;
     private WebView web;
     private Button retry;
@@ -97,12 +98,17 @@ public final class MainActivity extends Activity {
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
+                if (request.isForMainFrame() && isPersonalLifeDestination(uri)) {
+                    startActivityForResult(new Intent(MainActivity.this, PersonalLifeActivity.class), OPEN_PERSONAL_LIFE);
+                    return true;
+                }
                 if (internal(uri)) return false;
                 if (request.isForMainFrame()) openExternal(uri);
                 return true;
             }
             @Override public void onPageFinished(WebView view, String url) {
                 hideDaemonNavigation(view, url);
+                addPersonalLifeNavigation(view, url);
                 CookieManager.getInstance().flush();
                 Uri page = Uri.parse(url);
                 if (internal(page) && page.getPath() != null) getPreferences(MODE_PRIVATE).edit().putString("lastPath", page.getPath()).apply();
@@ -110,6 +116,7 @@ public final class MainActivity extends Activity {
             }
             @Override public void onPageCommitVisible(WebView view, String url) {
                 hideDaemonNavigation(view, url);
+                addPersonalLifeNavigation(view, url);
             }
             @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 if (request.isForMainFrame()) { retry.setText(R.string.connection_error); retry.setVisibility(View.VISIBLE); }
@@ -188,6 +195,35 @@ public final class MainActivity extends Activity {
     static boolean internal(Uri uri) {
         return "https".equals(uri.getScheme()) && "claras.page".equals(uri.getHost())
             && (uri.getPort() == -1 || uri.getPort() == 443) && uri.getUserInfo() == null;
+    }
+
+    static boolean isPersonalLifeDestination(Uri uri) {
+        return internal(uri) && "/personal-life/".equals(uri.getEncodedPath())
+            && uri.getEncodedQuery() == null && uri.getEncodedFragment() == null;
+    }
+
+    private void addPersonalLifeNavigation(WebView view, String url) {
+        if (url == null || !internal(Uri.parse(url))) return;
+        String label = org.json.JSONObject.quote(getString(R.string.life_title));
+        view.evaluateJavascript(String.format(java.util.Locale.ROOT, """
+            (() => {
+                if (location.origin !== 'https://claras.page') return;
+                const nav = document.querySelector('.pandemonium-managed-nav');
+                if (!nav || nav.closest('.locked') || nav.querySelector('a[href="/personal-life/"]')) return;
+                const link = document.createElement('a');
+                link.href = '/personal-life/';
+                const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                icon.setAttribute('viewBox', '0 0 24 24');
+                icon.setAttribute('aria-hidden', 'true');
+                const outline = document.createElementNS(icon.namespaceURI, 'path');
+                outline.setAttribute('d', 'M9 5H5v15h14V5h-4M9 4h6v4H9zM8 13l3 3 5-6');
+                icon.appendChild(outline);
+                const name = document.createElement('span');
+                name.textContent = %s;
+                link.append(icon, name);
+                nav.appendChild(link);
+            })()
+            """, label), null);
     }
 
     private static void hideDaemonNavigation(WebView view, String url) {
@@ -289,6 +325,14 @@ public final class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle state) { state.putBoolean("pendingWork", pendingWork); web.saveState(state); super.onSaveInstanceState(state); }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == OPEN_PERSONAL_LIFE && result == RESULT_OK && data != null) {
+            String path = data.getStringExtra(PersonalLifeActivity.WEB_PATH);
+            if (path != null && path.startsWith("/") && !path.startsWith("//")) {
+                Uri destination = Uri.parse(SessionManager.ORIGIN + path);
+                if (internal(destination)) web.loadUrl(destination.toString());
+            }
+            return;
+        }
         if (request == 1 && fileCallback != null) {
             Uri[] files = WebChromeClient.FileChooserParams.parseResult(result, data);
             if (result == RESULT_OK && captureUri != null) {
