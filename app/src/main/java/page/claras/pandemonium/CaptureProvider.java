@@ -20,14 +20,19 @@ public final class CaptureProvider extends ContentProvider {
     static Uri create(Context context) throws IOException {
         File directory = new File(context.getCacheDir(), "camera");
         if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException("Camera directory unavailable");
-        File[] previous = directory.listFiles();
-        if (previous != null) for (File file : previous) {
-            if (file.lastModified() < System.currentTimeMillis() - 86_400_000L) file.delete();
-        }
+        pruneExpired(context);
         String name = UUID.randomUUID() + ".jpg";
         File file = new File(directory, name);
         if (!file.createNewFile()) throw new IOException("Camera file unavailable");
         return new Uri.Builder().scheme("content").authority(AUTHORITY).appendPath(name).build();
+    }
+
+    static void pruneExpired(Context context) {
+        File directory = new File(context.getCacheDir(), "camera");
+        File[] previous = directory.listFiles();
+        if (previous != null) for (File file : previous) {
+            if (file.lastModified() < System.currentTimeMillis() - 86_400_000L) file.delete();
+        }
     }
 
     static File file(Context context, Uri uri) throws FileNotFoundException {

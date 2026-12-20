@@ -116,10 +116,10 @@ public class CameraTest {
                     result = evaluate(web, observed);
                     String ready = evaluate(web, "location.href === 'https://claras.page" + path
                         + "' && document.querySelectorAll('#pandemonium-android-nav').length === 1");
-                    if ("true".equals(ready) && result.contains("none")) break;
+                    if ("true".equals(ready) && result.contains("none") && result.contains("/personal-life/")) break;
                     SystemClock.sleep(100);
                 } while (SystemClock.uptimeMillis() < deadline);
-                assertEquals("\"[[\\\"/ui\\\",\\\"none\\\"],[\\\"/work/\\\",\\\"flex\\\"],[\\\"/finance/\\\",\\\"flex\\\"],[\\\"/ui\\\",\\\"flex\\\"]]\"", result);
+                assertEquals("\"[[\\\"/ui\\\",\\\"none\\\"],[\\\"/work/\\\",\\\"flex\\\"],[\\\"/finance/\\\",\\\"flex\\\"],[\\\"/personal-life/\\\",\\\"flex\\\"],[\\\"/ui\\\",\\\"flex\\\"]]\"", result);
                 assertEquals("1", evaluate(web, "document.querySelectorAll('#pandemonium-android-nav').length"));
                 assertEquals("2", evaluate(web, "getComputedStyle(document.querySelector('nav')).gridTemplateColumns.split(' ').length"));
             }
@@ -127,6 +127,7 @@ public class CameraTest {
             waitForOrigin(web, "https://untrusted.invalid");
             assertEquals("\"flex\"", evaluate(web, "getComputedStyle(document.querySelector('nav a')).display"));
             assertEquals("0", evaluate(web, "document.querySelectorAll('#pandemonium-android-nav').length"));
+            assertEquals("0", evaluate(web, "document.querySelectorAll('nav a[href=\"/personal-life/\"]').length"));
         } finally { instrumentation.runOnMainSync(activity::finish); }
     }
 

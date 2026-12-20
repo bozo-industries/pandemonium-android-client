@@ -12,6 +12,7 @@
         android:usesCleartextTraffic="false" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round">
         <provider android:name=".CaptureProvider" android:authorities="page.claras.pandemonium.capture"
             android:exported="false" android:grantUriPermissions="true" />
+        <activity android:name=".PersonalLifeActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".LoyaltyQrActivity" android:exported="false" android:theme="@android:style/Theme.Material.NoActionBar" />
         <activity android:name=".MailClientActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <service android:name=".HomeWidgetListService" android:permission="android.permission.BIND_REMOTEVIEWS" android:exported="false" />
