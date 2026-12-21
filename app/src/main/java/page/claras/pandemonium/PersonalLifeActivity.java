@@ -3,13 +3,14 @@ package page.claras.pandemonium;
 import static page.claras.pandemonium.PersonalLifeApi.Operation.*;
 
 import android.app.Activity;
-import android.app.AlertDialog;
+import android.app.Dialog;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -17,6 +18,7 @@ import android.provider.MediaStore;
 import android.text.InputType;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -40,6 +42,8 @@ import org.json.JSONObject;
 
 public final class PersonalLifeActivity extends Activity {
     static final String WEB_PATH = "personalLifeWebPath";
+    static final String LIGHT_THEME = "personalLifeLightTheme";
+    private static final String SETUP_PATH = "/personal-life/setup";
     private static final int CAMERA = 80;
     private static final int GALLERY = 81;
     private static final int URI_GRANTS = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
@@ -54,6 +58,7 @@ public final class PersonalLifeActivity extends Activity {
     private LinearLayout body;
     private ScrollView scroll;
     private TextView status;
+    private PersonalLifeStyle style;
     private Page page = Page.TODAY;
     private boolean busy;
     private int scalePage = 1;
@@ -72,38 +77,110 @@ public final class PersonalLifeActivity extends Activity {
             String capture = state.getString("capture");
             if (capture != null) captureUri = Uri.parse(capture);
         }
+        style = new PersonalLifeStyle(getIntent().getBooleanExtra(LIGHT_THEME, false),
+            getResources().getDisplayMetrics().density);
         root = column();
-        root.setBackgroundColor(Color.rgb(15, 11, 22));
+        root.setBackgroundColor(style.page);
+        if (Build.VERSION.SDK_INT < 30) {
+            getWindow().setStatusBarColor(style.page);
+            getWindow().setNavigationBarColor(style.page);
+            if (style.light && Build.VERSION.SDK_INT >= 26) getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        }
         if (Build.VERSION.SDK_INT >= 30) root.setOnApplyWindowInsetsListener((view, insets) -> {
+            updateSystemBarAppearance();
             android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars()
                 | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
             return WindowInsets.CONSUMED;
         });
         LinearLayout shell = column();
-        shell.setPadding(dp(16), dp(8), dp(16), dp(12));
+        shell.setPadding(dp(14), dp(8), dp(14), dp(8));
         root.addView(shell, new LinearLayout.LayoutParams(-1, -1));
-        LinearLayout header = new LinearLayout(this);
-        shell.addView(header);
-        button(header, R.string.life_back, this::goBack);
-        TextView title = label(R.string.life_title, 24);
+        LinearLayout header = column();
+        header.setBackground(style.surface(style.panel, style.line, 12));
+        header.setClipToOutline(true);
+        View stripe = new View(this);
+        stripe.setBackground(style.gradient());
+        header.addView(stripe, new LinearLayout.LayoutParams(-1, dp(3)));
+        TextView title = label(R.string.life_title, 27);
+        title.setPadding(dp(14), dp(12), dp(14), dp(12));
         title.setTypeface(null, Typeface.BOLD);
         if (Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
         header.addView(title);
+        shell.addView(header, new LinearLayout.LayoutParams(-1, -2));
         nav = new LinearLayout(this);
-        shell.addView(nav);
+        nav.setBaselineAligned(false);
+        nav.setBackground(style.surface(style.panel, style.line, 10));
+        nav.setPadding(dp(4), dp(4), dp(4), dp(4));
+        LinearLayout.LayoutParams modules = new LinearLayout.LayoutParams(-1, -2);
+        modules.topMargin = dp(8);
+        shell.addView(nav, modules);
         status = label(0, 15);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         status.setVisibility(View.GONE);
-        shell.addView(status);
+        status.setPadding(dp(12), dp(9), dp(12), dp(9));
+        status.setBackground(style.surface(style.status, style.line, 8));
+        LinearLayout.LayoutParams feedback = new LinearLayout.LayoutParams(-1, -2);
+        feedback.topMargin = dp(8);
+        shell.addView(status, feedback);
         scroll = new ScrollView(this);
+        scroll.setClipToPadding(false);
+        scroll.setPadding(0, 0, 0, dp(8));
         shell.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         body = column();
         scroll.addView(body);
+        addGlobalNavigation(shell);
         setContentView(root);
         worker.execute(() -> CaptureProvider.pruneExpired(this));
         if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this::goBack);
         if (selectingPhoto) drawNav(); else open(page);
+    }
+
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused && Build.VERSION.SDK_INT >= 30) updateSystemBarAppearance();
+    }
+
+    @android.annotation.TargetApi(30)
+    private void updateSystemBarAppearance() {
+        if (root == null) return;
+        android.view.WindowInsetsController controller = root.getWindowInsetsController();
+        if (controller == null) return;
+        int lightBars = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+            | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+        controller.setSystemBarsAppearance(style.light ? lightBars : 0, lightBars);
+    }
+
+    private void addGlobalNavigation(LinearLayout shell) {
+        LinearLayout row = new LinearLayout(this);
+        row.setBaselineAligned(false);
+        row.setPadding(dp(4), dp(4), dp(4), dp(4));
+        row.setBackground(style.surface(style.panel, style.line, 18));
+        LinearLayout.LayoutParams placement = new LinearLayout.LayoutParams(-1, -2);
+        placement.topMargin = dp(5);
+        shell.addView(row, placement);
+        destination(row, R.string.life_nav_work, R.drawable.life_nav_work, "/work/");
+        destination(row, R.string.life_nav_finance, R.drawable.life_nav_finance, "/finance/");
+        destination(row, R.string.life_nav_transport, R.drawable.life_nav_transport, "/public-transport/");
+        destination(row, R.string.life_title, R.drawable.life_nav_personal, null);
+    }
+
+    private void destination(LinearLayout row, int label, int icon, String path) {
+        boolean selected = path == null;
+        Button tile = new Button(this);
+        tile.setText(label);
+        style.destination(tile, selected);
+        Drawable drawable = getDrawable(icon).mutate();
+        drawable.setTint(selected ? style.accentDeep : style.muted);
+        tile.setCompoundDrawablesWithIntrinsicBounds(null, drawable, null, null);
+        tile.setCompoundDrawablePadding(dp(3));
+        tile.setSelected(selected);
+        tile.setOnClickListener(v -> {
+            if (selected) open(Page.TODAY);
+            else openWeb(path);
+        });
+        row.addView(tile, new LinearLayout.LayoutParams(0, -1, 1));
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {
@@ -148,18 +225,23 @@ public final class PersonalLifeActivity extends Activity {
     }
 
     private void tab(int title, Page destination) {
-        Button button = button(nav, title, () -> open(destination));
-        button.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+        Button button = new Button(this);
+        button.setText(title);
+        style.tab(button, page == destination);
         button.setSelected(page == destination);
         button.setEnabled(page != destination);
+        button.setOnClickListener(v -> open(destination));
+        nav.addView(button, new LinearLayout.LayoutParams(0, -2, 1));
     }
 
     private void today(JSONObject result) throws Exception {
         resetBody();
-        addText(body, getString(R.string.life_points, result.getJSONObject("wallet").getInt("available")), false);
+        points(result.getJSONObject("wallet").getInt("available"));
         JSONObject next = result.optJSONObject("next");
         if (next == null) {
-            addText(body, getString(R.string.life_no_task), false);
+            LinearLayout empty = card();
+            addText(empty, getString(R.string.life_no_task), true);
+            button(empty, R.string.life_task_settings, () -> openWeb(SETUP_PATH));
             return;
         }
         LinearLayout card = card();
@@ -169,9 +251,14 @@ public final class PersonalLifeActivity extends Activity {
         addText(card, getString(R.string.life_task_window, time.format(Instant.ofEpochMilli(next.getLong("startAt"))),
             time.format(Instant.ofEpochMilli(next.getLong("endAt"))), next.getInt("points")), false);
         addText(card, next.getString("action"), false);
-        if (!"available".equals(next.getString("state"))) return;
+        String state = next.getString("state");
+        if (!"available".equals(state)) {
+            if ("upcoming".equals(state)) notice(card, R.string.life_upcoming, style.warn);
+            else if ("done".equals(state)) notice(card, R.string.life_completed, style.good);
+            return;
+        }
         String path = next.optString("actionPath");
-        if (path.startsWith("/") && !path.startsWith("//")) button(card, R.string.life_open_task, () -> openWeb(path));
+        if (path.startsWith("/") && !path.startsWith("//")) secondary(card, R.string.life_open_task, () -> openWeb(path));
         String occurrence = next.getString("occurrenceId");
         if ("none".equals(next.getString("proofKind"))) {
             button(card, R.string.life_complete, () -> rpc(COMPLETE, params("occurrenceId", occurrence),
@@ -182,7 +269,10 @@ public final class PersonalLifeActivity extends Activity {
     }
 
     private void completed() {
-        open(Page.TODAY);
+        rpc(TODAY, new JSONObject(), result -> {
+            today(result);
+            message(R.string.life_completed);
+        });
     }
 
     private void loadScale() {
@@ -193,7 +283,7 @@ public final class PersonalLifeActivity extends Activity {
         resetBody();
         LinearLayout form = card();
         addText(form, getString(R.string.life_scale_add), true);
-        button(form, R.string.life_scale_import, () -> choosePhoto(null));
+        secondary(form, R.string.life_scale_import, () -> choosePhoto(null));
         scaleFields = new EditText[SCALE_KEYS.length];
         for (int i = 0; i < SCALE_KEYS.length; i++) {
             EditText field = new EditText(this);
@@ -203,6 +293,7 @@ public final class PersonalLifeActivity extends Activity {
             label.setLabelFor(field.getId());
             form.addView(label);
             field.setSingleLine(true);
+            style.input(field);
             field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(18)});
             field.setInputType(i == 0 ? InputType.TYPE_CLASS_TEXT
                 : InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
@@ -221,10 +312,10 @@ public final class PersonalLifeActivity extends Activity {
                     getString(SCALE_LABELS[j]), row.getString(SCALE_KEYS[j])), false);
             }
         }
-        if (readings.length() == 0) addText(body, getString(R.string.life_scale_empty), false);
+        if (readings.length() == 0) addText(card(), getString(R.string.life_scale_empty), false);
         final int currentPage = result.getInt("page");
-        if (currentPage > 1) button(body, R.string.life_previous, () -> changeScalePage(currentPage - 1));
-        if (result.getBoolean("hasMore")) button(body, R.string.life_next, () -> changeScalePage(currentPage + 1));
+        if (currentPage > 1) secondary(body, R.string.life_previous, () -> changeScalePage(currentPage - 1));
+        if (result.getBoolean("hasMore")) secondary(body, R.string.life_next, () -> changeScalePage(currentPage + 1));
     }
 
     private void changeScalePage(int target) {
@@ -282,7 +373,7 @@ public final class PersonalLifeActivity extends Activity {
     private void rewards(JSONObject result) throws Exception {
         resetBody();
         int points = result.getJSONObject("wallet").getInt("available");
-        addText(body, getString(R.string.life_points, points), false);
+        points(points);
         JSONObject saved = pendingRequest();
         JSONArray redemptions = result.getJSONArray("redemptions");
         boolean found = false;
@@ -301,21 +392,26 @@ public final class PersonalLifeActivity extends Activity {
                 euro(redemption.getInt("amountMinor"))), false);
             if ("pending".equals(state)) {
                 pendingItems.add(redemption.getString("itemId"));
-                addText(card, getString(R.string.life_pending), false);
-                button(card, R.string.life_check_transfer, () -> reconcile(id, null));
+                notice(card, R.string.life_pending, style.warn);
+                secondary(card, R.string.life_check_transfer, () -> reconcile(id, null));
             } else {
-                addText(card, getString("settled".equals(state) ? R.string.life_transferred : R.string.life_declined), false);
+                boolean settled = "settled".equals(state);
+                notice(card, settled ? R.string.life_transferred : R.string.life_declined, settled ? style.good : style.bad);
             }
         }
         if (saved != null && !found) {
             LinearLayout card = card();
-            addText(card, getString(R.string.life_transfer_unknown), false);
+            notice(card, R.string.life_transfer_unknown, style.warn);
             String id = saved.getString("redemptionId");
             button(card, R.string.life_check_transfer, () -> reconcile(id, saved));
         }
         final boolean unresolved = pendingRequest() != null;
         JSONArray items = result.getJSONArray("items");
-        if (items.length() == 0) addText(body, getString(R.string.life_no_rewards), false);
+        if (items.length() == 0) {
+            LinearLayout empty = card();
+            addText(empty, getString(R.string.life_no_rewards), true);
+            secondary(empty, R.string.life_shop_settings, () -> openWeb(SETUP_PATH));
+        }
         for (int i = 0; i < items.length(); i++) {
             JSONObject item = items.getJSONObject(i);
             LinearLayout card = card();
@@ -341,18 +437,17 @@ public final class PersonalLifeActivity extends Activity {
 
     private void confirmReward(String title, String price, String itemId, String rewardId) {
         if (busy || pendingRequest() != null) return;
-        new AlertDialog.Builder(this).setTitle(title).setMessage(price)
-            .setNegativeButton(android.R.string.cancel, null).setPositiveButton(R.string.life_confirm, (dialog, selected) -> {
-                if (busy || pendingRequest() != null) return;
-                JSONObject request = params("redemptionId", UUID.randomUUID().toString());
-                put(request, "itemId", itemId);
-                put(request, "rewardId", rewardId);
-                if (!getPreferences(MODE_PRIVATE).edit().putString("pendingReward", request.toString()).commit()) {
-                    message(R.string.life_unavailable);
-                    return;
-                }
-                submitReward(request);
-            }).show();
+        confirm(title, price, R.string.life_confirm, () -> {
+            if (busy || pendingRequest() != null) return;
+            JSONObject request = params("redemptionId", UUID.randomUUID().toString());
+            put(request, "itemId", itemId);
+            put(request, "rewardId", rewardId);
+            if (!getPreferences(MODE_PRIVATE).edit().putString("pendingReward", request.toString()).commit()) {
+                message(R.string.life_unavailable);
+                return;
+            }
+            submitReward(request);
+        });
     }
 
     private void submitReward(JSONObject request) {
@@ -366,9 +461,8 @@ public final class PersonalLifeActivity extends Activity {
         execute(() -> PersonalLifeApi.call(this, RECONCILE, params("redemptionId", id)), this::showTransfer, error -> {
             if (retryRequest != null && error instanceof PersonalLifeApi.Error
                     && ((PersonalLifeApi.Error) error).status == 404) {
-                new AlertDialog.Builder(this).setTitle(R.string.life_request_missing)
-                    .setMessage(R.string.life_retry_same_request).setNegativeButton(android.R.string.cancel, null)
-                    .setPositiveButton(R.string.life_retry, (dialog, which) -> submitReward(retryRequest)).show();
+                confirm(getString(R.string.life_request_missing), getString(R.string.life_retry_same_request),
+                    R.string.life_retry, () -> submitReward(retryRequest));
             } else showError(error);
         });
     }
@@ -392,25 +486,31 @@ public final class PersonalLifeActivity extends Activity {
 
     private void choosePhoto(String occurrence) {
         if (busy || selectingPhoto) return;
-        new AlertDialog.Builder(this).setTitle(occurrence == null ? R.string.life_scale_import : R.string.life_add_proof)
-            .setItems(new String[]{getString(R.string.take_photo), getString(R.string.life_gallery)}, (dialog, index) -> {
-                photoOccurrence = occurrence;
-                selectingPhoto = true;
-                try {
-                    if (index == 0) {
-                        if (checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                            launchCamera();
-                        } else requestPermissions(new String[]{android.Manifest.permission.CAMERA}, CAMERA);
-                    } else {
-                        Intent intent = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*");
-                        intent.addCategory(Intent.CATEGORY_OPENABLE);
-                        startActivityForResult(intent, GALLERY);
-                    }
-                } catch (ActivityNotFoundException | SecurityException unavailable) {
-                    selectingPhoto = false;
-                    message(R.string.life_image_unavailable);
-                }
-            }).show();
+        Dialog panel = new Dialog(this);
+        LinearLayout actions = dialogPanel(panel, getString(occurrence == null ? R.string.life_scale_import : R.string.life_add_proof), null);
+        button(actions, R.string.take_photo, () -> { panel.dismiss(); selectPhoto(occurrence, true); });
+        secondary(actions, R.string.life_gallery, () -> { panel.dismiss(); selectPhoto(occurrence, false); });
+        secondary(actions, android.R.string.cancel, panel::dismiss);
+        showDialog(panel);
+    }
+
+    private void selectPhoto(String occurrence, boolean camera) {
+        photoOccurrence = occurrence;
+        selectingPhoto = true;
+        try {
+            if (camera) {
+                if (checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    launchCamera();
+                } else requestPermissions(new String[]{android.Manifest.permission.CAMERA}, CAMERA);
+            } else {
+                Intent intent = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*");
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                startActivityForResult(intent, GALLERY);
+            }
+        } catch (ActivityNotFoundException | SecurityException unavailable) {
+            selectingPhoto = false;
+            message(R.string.life_image_unavailable);
+        }
     }
 
     @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] grants) {
@@ -568,7 +668,14 @@ public final class PersonalLifeActivity extends Activity {
 
     private void message(int id) {
         status.setVisibility(id == 0 ? View.GONE : View.VISIBLE);
-        if (id != 0) status.setText(id);
+        if (id == 0) return;
+        status.setText(id);
+        final int color;
+        if (id == R.string.life_completed || id == R.string.life_saved) color = style.good;
+        else if (id == R.string.life_unavailable || id == R.string.life_scale_invalid) color = style.bad;
+        else if (id == R.string.life_retake || id == R.string.life_image_unavailable || id == R.string.life_manual_scale) color = style.warn;
+        else color = style.text;
+        status.setTextColor(color);
     }
 
     private void resetBody() {
@@ -579,16 +686,26 @@ public final class PersonalLifeActivity extends Activity {
 
     private LinearLayout card() {
         LinearLayout card = column();
-        GradientDrawable surface = new GradientDrawable();
-        surface.setColor(Color.rgb(21, 16, 29));
-        surface.setStroke(dp(1), Color.rgb(56, 40, 79));
-        surface.setCornerRadius(dp(8));
-        card.setBackground(surface);
+        card.setBackground(style.surface(style.panel, style.line, 8));
         card.setPadding(dp(12), dp(10), dp(12), dp(10));
         LinearLayout.LayoutParams layout = new LinearLayout.LayoutParams(-1, -2);
         layout.topMargin = dp(8);
         body.addView(card, layout);
         return card;
+    }
+
+    private void points(int value) {
+        notice(card(), getString(R.string.life_points, value), style.accentDeep);
+    }
+
+    private void notice(LinearLayout view, int text, int color) { notice(view, getString(text), color); }
+
+    private void notice(LinearLayout view, String text, int color) {
+        TextView note = label(0, 15);
+        note.setText(text);
+        note.setTextColor(color);
+        note.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        view.addView(note);
     }
 
     private LinearLayout column() {
@@ -610,23 +727,63 @@ public final class PersonalLifeActivity extends Activity {
     private TextView label(int text, int size) {
         TextView label = new TextView(this);
         label.setTextSize(size);
-        label.setTextColor(Color.rgb(244, 239, 255));
+        label.setTextColor(style.text);
         label.setPadding(0, dp(5), 0, dp(5));
         if (text != 0) label.setText(text);
         return label;
     }
 
     private Button button(LinearLayout parent, int text, Runnable click) {
+        return button(parent, text, click, true);
+    }
+
+    private Button secondary(LinearLayout parent, int text, Runnable click) {
+        return button(parent, text, click, false);
+    }
+
+    private Button button(LinearLayout parent, int text, Runnable click, boolean primary) {
         Button button = new Button(this);
         button.setText(text);
-        button.setMinHeight(dp(48));
-        button.setAllCaps(false);
+        style.action(button, primary);
         button.setOnClickListener(view -> click.run());
-        parent.addView(button);
+        LinearLayout.LayoutParams layout = new LinearLayout.LayoutParams(-1, -2);
+        layout.topMargin = dp(6);
+        parent.addView(button, layout);
         return button;
     }
 
-    private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
+    private void confirm(String title, String detail, int action, Runnable confirm) {
+        Dialog panel = new Dialog(this);
+        LinearLayout actions = dialogPanel(panel, title, detail);
+        button(actions, action, () -> { panel.dismiss(); confirm.run(); });
+        secondary(actions, android.R.string.cancel, panel::dismiss);
+        showDialog(panel);
+    }
+
+    private LinearLayout dialogPanel(Dialog panel, String title, String detail) {
+        panel.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        LinearLayout content = column();
+        content.setBackground(style.surface(style.panel, style.accentBorder, 12));
+        content.setPadding(dp(16), dp(14), dp(16), dp(16));
+        addText(content, title, true);
+        if (detail != null) addText(content, detail, false);
+        ScrollView container = new ScrollView(this);
+        container.addView(content);
+        panel.setContentView(container);
+        return content;
+    }
+
+    private void showDialog(Dialog panel) {
+        panel.show();
+        android.view.Window window = panel.getWindow();
+        if (window == null) return;
+        window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        int width = Math.min(getResources().getDisplayMetrics().widthPixels - dp(32), dp(420));
+        window.setLayout(width, WindowManager.LayoutParams.WRAP_CONTENT);
+        window.setDimAmount(.58f);
+    }
+
+    private int dp(int value) { return style.dp(value); }
 
     private static JSONObject params(String key, Object value) {
         JSONObject object = new JSONObject();
