@@ -35,6 +35,7 @@ public final class MainActivity extends Activity {
     private static final String HOME = "https://claras.page/ui";
     private static final String OPEN_WORK = "page.claras.pandemonium.OPEN_WORK";
     private static final int OPEN_PERSONAL_LIFE = 82;
+    private boolean openingPersonalLife;
     private boolean pendingWork;
     private WebView web;
     private Button retry;
@@ -99,7 +100,7 @@ public final class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 if (request.isForMainFrame() && isPersonalLifeDestination(uri)) {
-                    startActivityForResult(new Intent(MainActivity.this, PersonalLifeActivity.class), OPEN_PERSONAL_LIFE);
+                    openPersonalLife(view);
                     return true;
                 }
                 if (internal(uri)) return false;
@@ -200,6 +201,21 @@ public final class MainActivity extends Activity {
     static boolean isPersonalLifeDestination(Uri uri) {
         return internal(uri) && "/personal-life/".equals(uri.getEncodedPath())
             && uri.getEncodedQuery() == null && uri.getEncodedFragment() == null;
+    }
+
+    private void openPersonalLife(WebView view) {
+        String page = view.getUrl();
+        if (openingPersonalLife || page == null || !internal(Uri.parse(page))) return;
+        openingPersonalLife = true;
+        view.evaluateJavascript("""
+            location.origin === 'https://claras.page' && document.documentElement.dataset.theme === 'light'
+            """, value -> {
+            openingPersonalLife = false;
+            if (isFinishing() || isDestroyed() || !page.equals(view.getUrl())) return;
+            Intent intent = new Intent(this, PersonalLifeActivity.class)
+                .putExtra(PersonalLifeActivity.LIGHT_THEME, "true".equals(value));
+            startActivityForResult(intent, OPEN_PERSONAL_LIFE);
+        });
     }
 
     private void addPersonalLifeNavigation(WebView view, String url) {
@@ -329,7 +345,9 @@ public final class MainActivity extends Activity {
             String path = data.getStringExtra(PersonalLifeActivity.WEB_PATH);
             if (path != null && path.startsWith("/") && !path.startsWith("//")) {
                 Uri destination = Uri.parse(SessionManager.ORIGIN + path);
-                if (internal(destination)) web.loadUrl(destination.toString());
+                if (internal(destination) && !destination.toString().equals(web.getUrl())) {
+                    web.loadUrl(destination.toString());
+                }
             }
             return;
         }

@@ -1,11 +1,17 @@
 <resources>
     <string name="life_title">Personal Life</string>
-    <string name="life_back">Back</string>
+    <string name="life_nav_work">Work</string>
+    <string name="life_nav_finance">Finance</string>
+    <string name="life_nav_transport">Transport</string>
     <string name="life_today">Today</string>
     <string name="life_scale">Scale history</string>
     <string name="life_rewards">Rewards</string>
     <string name="life_points">%1$d points available</string>
     <string name="life_no_task">No task is available right now.</string>
+    <string name="life_task_settings">Task settings</string>
+    <string name="life_shop_settings">Shop settings</string>
+    <string name="life_upcoming">Upcoming</string>
+    <string name="life_completed">Task complete.</string>
     <string name="life_task_window">%1$s–%2$s · +%3$d points</string>
     <string name="life_open_task">Open task</string>
     <string name="life_complete">Mark done</string>
