@@ -19,6 +19,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import static org.junit.Assert.*;
@@ -26,6 +27,18 @@ import static org.junit.Assert.*;
 public class WorkNavigationTest {
     private final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
     private final Context context = instrumentation.getTargetContext();
+    private final ActivityLifecycleCallback fixture = (created, stage) -> {
+        if (stage != Stage.CREATED || !(created instanceof MainActivity)) return;
+        // SessionManager posts the initial navigation to the main thread after onCreate.
+        WebView createdWeb = find(created.getWindow().getDecorView());
+        assertNotNull(createdWeb);
+        createdWeb.setWebViewClient(new WebViewClient() {
+            @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return new WebResourceResponse("text/html", "utf-8", new ByteArrayInputStream(
+                    "<html><body>Navigation fixture</body></html>".getBytes(StandardCharsets.UTF_8)));
+            }
+        });
+    };
 
     @Before public void before() throws Exception {
         new SecureSessionStore(context).clear();
@@ -33,6 +46,11 @@ public class WorkNavigationTest {
         CountDownLatch cleared = new CountDownLatch(1);
         instrumentation.runOnMainSync(() -> android.webkit.CookieManager.getInstance().removeAllCookies(ignored -> cleared.countDown()));
         assertTrue(cleared.await(10, TimeUnit.SECONDS));
+        instrumentation.runOnMainSync(() -> ActivityLifecycleMonitorRegistry.getInstance().addLifecycleCallback(fixture));
+    }
+
+    @After public void removeFixture() {
+        instrumentation.runOnMainSync(() -> ActivityLifecycleMonitorRegistry.getInstance().removeLifecycleCallback(fixture));
     }
 
     @Test public void workTapReusesTheOpenAppAndBackReturnsToItsPreviousPage() throws Exception {
@@ -40,15 +58,7 @@ public class WorkNavigationTest {
         try {
             WebView web = web(instrumentation, activity);
             assertUrl(instrumentation, activity, "https://claras.page/ui");
-            instrumentation.runOnMainSync(() -> {
-                web.setWebViewClient(new WebViewClient() {
-                    @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                        return new WebResourceResponse("text/html", "utf-8", new ByteArrayInputStream(
-                            "<html><body>Navigation fixture</body></html>".getBytes(StandardCharsets.UTF_8)));
-                    }
-                });
-                web.loadUrl("https://claras.page/finance/");
-            });
+            instrumentation.runOnMainSync(() -> web.loadUrl("https://claras.page/finance/"));
             assertUrl(instrumentation, activity, "https://claras.page/finance/");
             instrumentation.runOnMainSync(() -> activity.startActivity(MainActivity.workIntent(context)));
             // Inspect the original instance: a second activity cannot change this WebView or its intent.
@@ -62,18 +72,6 @@ public class WorkNavigationTest {
 
     @Test public void coldWorkIntentOverridesLastPageAndRecreationRestoresNavigation() throws Exception {
         context.getSharedPreferences("MainActivity", Context.MODE_PRIVATE).edit().putString("lastPath", "/finance/").commit();
-        ActivityLifecycleCallback fixture = (created, stage) -> {
-            if (stage != Stage.CREATED || !(created instanceof MainActivity)) return;
-            WebView createdWeb = find(created.getWindow().getDecorView());
-            assertNotNull(createdWeb);
-            createdWeb.setWebViewClient(new WebViewClient() {
-                @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                    return new WebResourceResponse("text/html", "utf-8", new ByteArrayInputStream(
-                        "<html><body>Navigation fixture</body></html>".getBytes(StandardCharsets.UTF_8)));
-                }
-            });
-        };
-        instrumentation.runOnMainSync(() -> ActivityLifecycleMonitorRegistry.getInstance().addLifecycleCallback(fixture));
         Activity activity = null;
         try {
             activity = instrumentation.startActivitySync(MainActivity.workIntent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -90,11 +88,7 @@ public class WorkNavigationTest {
                 assertUrl(instrumentation, restored, "https://claras.page/finance/");
             } finally { instrumentation.removeMonitor(monitor); }
         } finally {
-            Activity done = activity;
-            instrumentation.runOnMainSync(() -> {
-                if (done != null) done.finish();
-                ActivityLifecycleMonitorRegistry.getInstance().removeLifecycleCallback(fixture);
-            });
+            if (activity != null) instrumentation.runOnMainSync(activity::finish);
             context.getSharedPreferences("MainActivity", Context.MODE_PRIVATE).edit().clear().commit();
         }
     }
