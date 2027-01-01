@@ -1,0 +1,54 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/clock_weather_background"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:gravity="center"
+    android:paddingStart="14dp" android:paddingEnd="14dp"
+    android:paddingTop="8dp" android:paddingBottom="8dp"
+    android:background="@drawable/widget_glass_background">
+
+    <TextClock android:id="@+id/clock_weather_time" style="@style/ClockWeather.Text"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:fontFamily="sans-serif-light" android:textSize="46sp"
+        android:format12Hour="HH:mm" android:format24Hour="HH:mm" android:timeZone="Europe/Berlin" />
+
+    <TextClock android:id="@+id/clock_weather_date" style="@style/ClockWeather.Text"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textSize="14sp" android:format12Hour="EEE, d MMM" android:format24Hour="EEE, d MMM"
+        android:timeZone="Europe/Berlin" />
+
+    <FrameLayout android:layout_width="match_parent" android:layout_height="1dp"
+        android:layout_marginTop="7dp" android:layout_marginBottom="6dp" android:background="#24FFFFFF" />
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <LinearLayout android:id="@+id/clock_weather_left" style="@style/ClockWeather.City">
+            <LinearLayout style="@style/ClockWeather.Reading">
+                <ImageView android:id="@+id/clock_weather_left_icon" style="@style/ClockWeather.Icon"
+                    android:contentDescription="@null" />
+                <TextView android:id="@+id/clock_weather_left_temperature" style="@style/ClockWeather.Temperature" />
+            </LinearLayout>
+            <TextView style="@style/ClockWeather.CityName" android:text="@string/clock_weather_regensburg" />
+            <TextView android:id="@+id/clock_weather_left_saved" style="@style/ClockWeather.Saved" />
+        </LinearLayout>
+
+        <FrameLayout android:layout_width="1dp" android:layout_height="match_parent"
+            android:background="#24FFFFFF" />
+
+        <LinearLayout android:id="@+id/clock_weather_right" style="@style/ClockWeather.City">
+            <LinearLayout style="@style/ClockWeather.Reading">
+                <ImageView android:id="@+id/clock_weather_right_icon" style="@style/ClockWeather.Icon"
+                    android:contentDescription="@null" />
+                <TextView android:id="@+id/clock_weather_right_temperature" style="@style/ClockWeather.Temperature" />
+            </LinearLayout>
+            <TextView style="@style/ClockWeather.CityName" android:text="@string/clock_weather_fucecchio" />
+            <TextView android:id="@+id/clock_weather_right_saved" style="@style/ClockWeather.Saved" />
+        </LinearLayout>
+
+    </LinearLayout>
+
+    <TextView android:id="@+id/clock_weather_source" style="@style/ClockWeather.Text"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="5dp" android:ellipsize="end" android:maxLines="1"
+        android:textSize="11sp" android:textColor="#D0F7F3FA" android:text="@string/clock_weather_source" />
+</LinearLayout>

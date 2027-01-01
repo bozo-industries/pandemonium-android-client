@@ -80,6 +80,12 @@ read-only; widget taps do not send mail or edit shifts.
 
 The home-screen widget shows static Action, REWE, and Lidl Plus passes. It reads the existing authenticated Finance wallet endpoint, stores only non-expiring QR payloads encrypted with Android Keystore, and keeps them available offline. Tap a tile to open its QR code full-screen. Opening Pandemonium refreshes the widget from the current Finance wallet.
 
+## Clock & weather widget
+
+The home-screen widget shows one 24-hour Central European clock and date with current Celsius readings for Regensburg and Fucecchio. Android updates the clock locally, including daylight-saving changes. The weather refresh is scheduled around every 30 minutes and may be deferred by Android. Last available readings are marked **Saved** after 90 minutes and expire after six hours.
+
+Weather data is provided by [Open-Meteo](https://open-meteo.com/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Temperatures are rounded to whole degrees. The widget requests both fixed city locations without device location access or a Pandemonium sign-in.
+
 ## Build and validate
 
 Install JDK 17 or 21 and Android SDK platform 35. Set `ANDROID_HOME` to the SDK directory (or use an untracked `local.properties`). The checked-in Gradle wrapper pins the build toolchain.

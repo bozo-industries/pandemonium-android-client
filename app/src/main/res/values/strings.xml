@@ -52,4 +52,27 @@
     <string name="loyalty_qr_loading">Loading code</string>
     <string name="loyalty_qr_unavailable">Open Pandemonium and sign in to load this pass.</string>
     <string name="loyalty_qr_content_description">%1$s QR code</string>
+    <string name="clock_weather_widget_name">Clock &amp; weather</string>
+    <string name="clock_weather_widget_description">Central European time and weather in Regensburg and Fucecchio</string>
+    <string name="clock_weather_regensburg" translatable="false">Regensburg</string>
+    <string name="clock_weather_fucecchio" translatable="false">Fucecchio</string>
+    <string name="clock_weather_temperature">%1$d°</string>
+    <string name="clock_weather_missing">—</string>
+    <string name="clock_weather_saved">Saved</string>
+    <string name="clock_weather_source">Weather data by Open-Meteo</string>
+    <string name="clock_weather_reading">%1$s, %2$s, %3$s</string>
+    <string name="clock_weather_saved_reading">%1$s, saved weather, %2$s, %3$s</string>
+    <plurals name="clock_weather_degrees">
+        <item quantity="one">%d degree Celsius</item>
+        <item quantity="other">%d degrees Celsius</item>
+    </plurals>
+    <string name="clock_weather_no_reading">%1$s, weather unavailable</string>
+    <string name="clock_weather_clear">Clear</string>
+    <string name="clock_weather_partly_cloudy">Partly cloudy</string>
+    <string name="clock_weather_cloudy">Overcast</string>
+    <string name="clock_weather_fog">Fog</string>
+    <string name="clock_weather_rain">Rain</string>
+    <string name="clock_weather_snow">Snow</string>
+    <string name="clock_weather_storm">Thunderstorms</string>
+    <string name="clock_weather_unknown">Conditions unavailable</string>
 </resources>
