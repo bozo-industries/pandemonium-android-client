@@ -43,7 +43,7 @@ public final class ClockWeatherWidgetTest {
             var saved = new ClockWeatherData.Reading(11, 2, true, NOW - ClockWeatherData.FRESH_SECONDS - 1);
             Bundle size = new Bundle();
             size.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 212);
-            size.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 145);
+            size.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 120);
             View widget = ClockWeatherWidgetProvider.views(context, size, NOW, fresh, saved)
                 .apply(context, new FrameLayout(context));
             TextClock time = widget.findViewById(R.id.clock_weather_time);
@@ -56,6 +56,14 @@ public final class ClockWeatherWidgetTest {
             assertEquals(context.getString(R.string.clock_weather_temperature, 11), label(widget, R.id.clock_weather_right_temperature));
             assertEquals(View.GONE, widget.findViewById(R.id.clock_weather_left_saved).getVisibility());
             assertEquals(View.VISIBLE, widget.findViewById(R.id.clock_weather_right_saved).getVisibility());
+            assertEquals(View.GONE, widget.findViewById(R.id.clock_weather_right_icon).getVisibility());
+
+            float density = context.getResources().getDisplayMetrics().density;
+            int width = Math.round(density * 212), height = Math.round(density * 120);
+            widget.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+            widget.layout(0, 0, width, height);
+            assertTrue(widget.findViewById(R.id.clock_weather_source).getBottom() <= height);
 
             View expired = ClockWeatherWidgetProvider.views(context, size, NOW + ClockWeatherData.KEEP_SECONDS + 1, fresh, null)
                 .apply(context, new FrameLayout(context));

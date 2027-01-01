@@ -3,7 +3,7 @@
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:orientation="vertical" android:gravity="center"
     android:paddingStart="14dp" android:paddingEnd="14dp"
-    android:paddingTop="8dp" android:paddingBottom="8dp"
+    android:paddingTop="6dp" android:paddingBottom="6dp"
     android:background="@drawable/widget_glass_background">
 
     <TextClock android:id="@+id/clock_weather_time" style="@style/ClockWeather.Text"
@@ -17,7 +17,7 @@
         android:timeZone="Europe/Berlin" />
 
     <FrameLayout android:layout_width="match_parent" android:layout_height="1dp"
-        android:layout_marginTop="7dp" android:layout_marginBottom="6dp" android:background="#24FFFFFF" />
+        android:layout_marginTop="5dp" android:layout_marginBottom="4dp" android:background="#24FFFFFF" />
 
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="horizontal">
@@ -27,9 +27,9 @@
                 <ImageView android:id="@+id/clock_weather_left_icon" style="@style/ClockWeather.Icon"
                     android:contentDescription="@null" />
                 <TextView android:id="@+id/clock_weather_left_temperature" style="@style/ClockWeather.Temperature" />
+                <TextView android:id="@+id/clock_weather_left_saved" style="@style/ClockWeather.Saved" />
             </LinearLayout>
             <TextView style="@style/ClockWeather.CityName" android:text="@string/clock_weather_regensburg" />
-            <TextView android:id="@+id/clock_weather_left_saved" style="@style/ClockWeather.Saved" />
         </LinearLayout>
 
         <FrameLayout android:layout_width="1dp" android:layout_height="match_parent"
@@ -40,15 +40,15 @@
                 <ImageView android:id="@+id/clock_weather_right_icon" style="@style/ClockWeather.Icon"
                     android:contentDescription="@null" />
                 <TextView android:id="@+id/clock_weather_right_temperature" style="@style/ClockWeather.Temperature" />
+                <TextView android:id="@+id/clock_weather_right_saved" style="@style/ClockWeather.Saved" />
             </LinearLayout>
             <TextView style="@style/ClockWeather.CityName" android:text="@string/clock_weather_fucecchio" />
-            <TextView android:id="@+id/clock_weather_right_saved" style="@style/ClockWeather.Saved" />
         </LinearLayout>
 
     </LinearLayout>
 
     <TextView android:id="@+id/clock_weather_source" style="@style/ClockWeather.Text"
         android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:layout_marginTop="5dp" android:ellipsize="end" android:maxLines="1"
+        android:layout_marginTop="4dp" android:ellipsize="end" android:maxLines="1"
         android:textSize="11sp" android:textColor="#D0F7F3FA" android:text="@string/clock_weather_source" />
 </LinearLayout>

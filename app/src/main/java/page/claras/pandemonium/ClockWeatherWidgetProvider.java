@@ -47,12 +47,16 @@ public final class ClockWeatherWidgetProvider extends AppWidgetProvider {
     static RemoteViews views(Context context, Bundle options, long now,
         ClockWeatherData.Reading regensburg, ClockWeatherData.Reading fucecchio) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_clock_weather);
-        int height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 158);
-        int width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250);
-        if ((height > 0 && height < 158) || (width > 0 && width < 235)) {
-            views.setTextViewTextSize(R.id.clock_weather_time, TypedValue.COMPLEX_UNIT_SP, 39);
-            views.setTextViewTextSize(R.id.clock_weather_left_temperature, TypedValue.COMPLEX_UNIT_SP, 20);
-            views.setTextViewTextSize(R.id.clock_weather_right_temperature, TypedValue.COMPLEX_UNIT_SP, 20);
+        int height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 140);
+        int width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 280);
+        if ((height > 0 && height < 145) || (width > 0 && width < 235)) {
+            int margin = dp(context, 14);
+            int vertical = dp(context, 3);
+            views.setViewPadding(R.id.clock_weather_background, margin, vertical, margin, vertical);
+            views.setTextViewTextSize(R.id.clock_weather_time, TypedValue.COMPLEX_UNIT_SP, 33);
+            views.setTextViewTextSize(R.id.clock_weather_date, TypedValue.COMPLEX_UNIT_SP, 12);
+            views.setTextViewTextSize(R.id.clock_weather_left_temperature, TypedValue.COMPLEX_UNIT_SP, 19);
+            views.setTextViewTextSize(R.id.clock_weather_right_temperature, TypedValue.COMPLEX_UNIT_SP, 19);
         }
         renderCity(context, views, now, regensburg, R.string.clock_weather_regensburg,
             R.id.clock_weather_left, R.id.clock_weather_left_temperature, R.id.clock_weather_left_icon,
@@ -64,6 +68,10 @@ public final class ClockWeatherWidgetProvider extends AppWidgetProvider {
         views.setOnClickPendingIntent(R.id.clock_weather_source, PendingIntent.getActivity(context, 0, source,
             PendingIntent.FLAG_IMMUTABLE));
         return views;
+    }
+
+    private static int dp(Context context, int value) {
+        return Math.round(context.getResources().getDisplayMetrics().density * value);
     }
 
     private static void renderCity(Context context, RemoteViews views, long now, ClockWeatherData.Reading reading,
@@ -81,7 +89,7 @@ public final class ClockWeatherWidgetProvider extends AppWidgetProvider {
         int degrees = (int) Math.round(reading.celsius());
         boolean isSaved = reading.saved(now);
         views.setTextViewText(temperature, context.getString(R.string.clock_weather_temperature, degrees));
-        views.setViewVisibility(icon, image == 0 ? View.GONE : View.VISIBLE);
+        views.setViewVisibility(icon, image == 0 || isSaved ? View.GONE : View.VISIBLE);
         if (image != 0) views.setImageViewResource(icon, image);
         views.setViewVisibility(saved, isSaved ? View.VISIBLE : View.GONE);
         String spokenDegrees = context.getResources().getQuantityString(R.plurals.clock_weather_degrees,
