@@ -1,0 +1,13 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/clock_weather_widget_description"
+    android:initialLayout="@layout/widget_clock_weather"
+    android:previewLayout="@layout/widget_clock_weather"
+    android:minWidth="280dp"
+    android:minHeight="140dp"
+    android:minResizeWidth="210dp"
+    android:minResizeHeight="120dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen" />

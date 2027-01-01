@@ -17,6 +17,12 @@
         <activity android:name=".MailClientActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <service android:name=".HomeWidgetListService" android:permission="android.permission.BIND_REMOTEVIEWS" android:exported="false" />
         <service android:name=".HomeWidgetJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false" />
+        <service android:name=".ClockWeatherJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false" />
+        <receiver android:name=".ClockWeatherWidgetProvider" android:exported="true"
+            android:permission="android.permission.BIND_APPWIDGET" android:label="@string/clock_weather_widget_name">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/clock_weather_widget_info" />
+        </receiver>
         <receiver android:name=".MailWidgetProvider" android:exported="true" android:permission="android.permission.BIND_APPWIDGET" android:label="@string/mail_widget_name">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/mail_widget_info" />
