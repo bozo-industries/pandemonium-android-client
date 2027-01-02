@@ -27,9 +27,14 @@ final class PersonalLifeApi {
     }
 
     static JSONObject call(Context context, Operation operation, JSONObject params) throws Exception {
+        return call(context, operation, params, null);
+    }
+
+    static JSONObject call(Context context, Operation operation, JSONObject params, String expectedClient) throws Exception {
         String cookie = CookieManager.getInstance().getCookie(SessionManager.ORIGIN);
         if (SessionManager.cookieValue(cookie, SessionManager.SESSION) == null
-                || SessionManager.cookieValue(cookie, SessionManager.CLIENT) == null) throw new Error(401);
+                || SessionManager.cookieValue(cookie, SessionManager.CLIENT) == null
+                || (expectedClient != null && !expectedClient.equals(ScaleSync.clientBinding(cookie)))) throw new Error(401);
         String id = UUID.randomUUID().toString();
         byte[] body = new JSONObject().put("jsonrpc", "2.0").put("protocolVersion", 1)
             .put("id", id).put("method", operation.method).put("params", params).toString().getBytes(StandardCharsets.UTF_8);

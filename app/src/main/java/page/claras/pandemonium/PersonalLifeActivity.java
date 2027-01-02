@@ -2,7 +2,7 @@ package page.claras.pandemonium;
 
 import static page.claras.pandemonium.PersonalLifeApi.Operation.*;
 
-import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
@@ -24,6 +24,8 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import androidx.activity.ComponentActivity;
+import androidx.activity.result.ActivityResultLauncher;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.text.NumberFormat;
@@ -34,13 +36,14 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.util.Currency;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-public final class PersonalLifeActivity extends Activity {
+public final class PersonalLifeActivity extends ComponentActivity {
     static final String WEB_PATH = "personalLifeWebPath";
     static final String LIGHT_THEME = "personalLifeLightTheme";
     private static final String SETUP_PATH = "/personal-life/setup";
@@ -67,13 +70,21 @@ public final class PersonalLifeActivity extends Activity {
     private Uri captureUri;
     private String photoOccurrence;
     private boolean selectingPhoto;
+    private LinearLayout scaleSyncCard;
+    private boolean foreground;
+    private int scaleSyncGeneration;
+    private Runnable stopScaleSync;
+    private String pendingScaleClient;
+    private ActivityResultLauncher<Set<String>> scalePermissions;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        scalePermissions = registerForActivityResult(ScaleSync.permissionContract(), this::onScalePermissions);
         if (state != null) {
             page = Page.valueOf(state.getString("page", Page.TODAY.name()));
             selectingPhoto = state.getBoolean("selectingPhoto");
             photoOccurrence = state.getString("photoOccurrence");
+            pendingScaleClient = state.getString("pendingScaleClient");
             String capture = state.getString("capture");
             if (capture != null) captureUri = Uri.parse(capture);
         }
@@ -137,6 +148,18 @@ public final class PersonalLifeActivity extends Activity {
         if (selectingPhoto) drawNav(); else open(page);
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        foreground = true;
+        refreshScaleSync();
+    }
+
+    @Override protected void onStop() {
+        foreground = false;
+        cancelScaleSync();
+        super.onStop();
+    }
+
     @Override public void onWindowFocusChanged(boolean focused) {
         super.onWindowFocusChanged(focused);
         if (focused && Build.VERSION.SDK_INT >= 30) updateSystemBarAppearance();
@@ -188,6 +211,7 @@ public final class PersonalLifeActivity extends Activity {
         state.putString("page", page.name());
         state.putBoolean("selectingPhoto", selectingPhoto);
         state.putString("photoOccurrence", photoOccurrence);
+        state.putString("pendingScaleClient", pendingScaleClient);
         if (captureUri != null) state.putString("capture", captureUri.toString());
     }
 
@@ -206,13 +230,14 @@ public final class PersonalLifeActivity extends Activity {
 
     private void open(Page destination) {
         if (busy) return;
+        if (destination != Page.SCALE) cancelScaleSync();
         captureDraft();
         page = destination;
         drawNav();
         resetBody();
         switch (page) {
             case TODAY: rpc(TODAY, new JSONObject(), this::today); break;
-            case SCALE: loadScale(); break;
+            case SCALE: loadScale(); refreshScaleSync(); break;
             case REWARDS: rpc(REWARDS, new JSONObject(), this::rewards); break;
         }
     }
@@ -281,6 +306,8 @@ public final class PersonalLifeActivity extends Activity {
 
     private void scale(JSONObject result) throws Exception {
         resetBody();
+        scaleSyncCard = card();
+        drawScaleSync();
         LinearLayout form = card();
         addText(form, getString(R.string.life_scale_add), true);
         secondary(form, R.string.life_scale_import, () -> choosePhoto(null));
@@ -316,6 +343,94 @@ public final class PersonalLifeActivity extends Activity {
         final int currentPage = result.getInt("page");
         if (currentPage > 1) secondary(body, R.string.life_previous, () -> changeScalePage(currentPage - 1));
         if (result.getBoolean("hasMore")) secondary(body, R.string.life_next, () -> changeScalePage(currentPage + 1));
+    }
+
+    private void drawScaleSync() {
+        if (scaleSyncCard == null || page != Page.SCALE) return;
+        scaleSyncCard.removeAllViews();
+        addText(scaleSyncCard, getString(R.string.life_scale_sync_title), true);
+        if (ScaleSync.active(this)) {
+            int state = ScaleSync.status(this);
+            if (state != 0) addText(scaleSyncCard, getString(state), false);
+            if (state == R.string.life_scale_sync_permission) {
+                secondary(scaleSyncCard, R.string.life_scale_sync_share, this::requestScaleSync);
+            }
+            secondary(scaleSyncCard, R.string.life_scale_sync_disconnect, () -> {
+                cancelScaleSync();
+                ScaleSync.disconnect(this);
+                drawScaleSync();
+            });
+        } else if (ScaleSync.available(this)) {
+            addText(scaleSyncCard, getString(R.string.life_scale_sync_explain), false);
+            secondary(scaleSyncCard, R.string.life_scale_sync_share, this::requestScaleSync);
+        } else {
+            addText(scaleSyncCard, getString(R.string.life_scale_sync_missing), false);
+        }
+        if (busy) setFormEnabled(scaleSyncCard, false);
+    }
+
+    private void requestScaleSync() {
+        String client = ScaleSync.signedInBinding();
+        if (client == null) {
+            message(R.string.life_signin_required);
+            return;
+        }
+        new AlertDialog.Builder(this).setTitle(R.string.life_scale_sync_title)
+            .setMessage(R.string.life_scale_sync_privacy)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.life_scale_sync_share, (dialog, button) -> {
+                if (!client.equals(ScaleSync.signedInBinding())) {
+                    message(R.string.life_signin_required);
+                    return;
+                }
+                try {
+                    pendingScaleClient = client;
+                    scalePermissions.launch(ScaleSync.requestedPermissions(this));
+                } catch (RuntimeException unavailable) {
+                    pendingScaleClient = null;
+                    message(R.string.life_scale_sync_unavailable);
+                }
+            }).show();
+    }
+
+    private void onScalePermissions(Set<String> granted) {
+        String client = pendingScaleClient;
+        pendingScaleClient = null;
+        if (client == null) return;
+        if (!ScaleSync.canReadWeight(granted)) {
+            message(R.string.life_scale_sync_permission);
+            return;
+        }
+        cancelScaleSync();
+        int generation = ++scaleSyncGeneration;
+        stopScaleSync = ScaleSync.enable(this, client,
+            (state, changed) -> scaleSyncFinished(generation, state, changed));
+    }
+
+    private void refreshScaleSync() {
+        if (!foreground || page != Page.SCALE || stopScaleSync != null || !ScaleSync.active(this)) return;
+        int generation = ++scaleSyncGeneration;
+        stopScaleSync = ScaleSync.foreground(this, (state, changed) -> scaleSyncFinished(generation, state, changed));
+    }
+
+    private void scaleSyncFinished(int generation, int state, boolean changed) {
+        if (generation != scaleSyncGeneration) return;
+        stopScaleSync = null;
+        if (isDestroyed() || isFinishing() || page != Page.SCALE) return;
+        drawScaleSync();
+        if (changed && !busy) {
+            captureDraft();
+            scalePage = 1;
+            loadScale();
+        } else if (!ScaleSync.active(this) && state != 0 && !busy) {
+            message(state);
+        }
+    }
+
+    private void cancelScaleSync() {
+        scaleSyncGeneration++;
+        if (stopScaleSync != null) stopScaleSync.run();
+        stopScaleSync = null;
     }
 
     private void changeScalePage(int target) {

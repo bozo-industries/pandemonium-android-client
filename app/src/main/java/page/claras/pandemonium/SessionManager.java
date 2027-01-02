@@ -143,6 +143,7 @@ final class SessionManager {
     }
 
     private void clearSession() throws Exception {
+        ScaleSync.disconnect(appContext);
         store.clear();
         LoyaltyCodeSync.clearCodes(appContext, loyaltyStore);
         HomeWidgetSync.clear(appContext);

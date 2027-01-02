@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 
 android {
     namespace 'page.claras.pandemonium'
-    compileSdk 35
+    compileSdk 36
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
@@ -11,8 +11,8 @@ android {
         applicationId 'page.claras.pandemonium'
         minSdk 26
         targetSdk 35
-        versionCode 14
-        versionName '1.9.0'
+        versionCode 15
+        versionName '1.10.0'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     signingConfigs {
@@ -34,6 +34,8 @@ android {
 
 dependencies {
     implementation 'com.google.zxing:core:3.6.0'
+    implementation 'androidx.health.connect:connect-client:1.1.0'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0'
     androidTestImplementation 'androidx.test:runner:1.7.0'
     androidTestImplementation 'junit:junit:4.13.2'
 }
