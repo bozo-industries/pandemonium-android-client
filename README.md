@@ -86,9 +86,15 @@ The home-screen widget shows one 24-hour Central European clock and date with cu
 
 Weather data is provided by [Open-Meteo](https://open-meteo.com/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Temperatures are rounded to whole degrees. The widget requests both fixed city locations without device location access or a Pandemonium sign-in.
 
+## Personal Life scale sync
+
+In RENPHO Health, enable sharing with Health Connect for your own profile. In Pandemonium, open **Personal Life → Scale → Connect Health Connect** and grant weight access. New RENPHO Health readings are saved in your signed-in Personal Life history. Body fat is optional and is included when RENPHO shares an unambiguous reading at the same measurement time. Muscle mass, body water, and earlier weigh-ins can still be entered manually.
+
+If the phone supports background access and you allow it, Android schedules a sync about every 30 minutes and may defer it. Otherwise, opening **Scale** syncs readings automatically. **Stop scale sync** stops future transfers. Previously saved readings remain in Personal Life, and Android permissions can be removed in Health Connect settings.
+
 ## Build and validate
 
-Install JDK 17 or 21 and Android SDK platform 35. Set `ANDROID_HOME` to the SDK directory (or use an untracked `local.properties`). The checked-in Gradle wrapper pins the build toolchain.
+Install JDK 17 or 21 and Android SDK platform 36. Set `ANDROID_HOME` to the SDK directory (or use an untracked `local.properties`). The checked-in Gradle wrapper pins the build toolchain.
 
 ```powershell
 .\gradlew.bat --no-daemon assembleDebug assembleDebugAndroidTest lintDebug

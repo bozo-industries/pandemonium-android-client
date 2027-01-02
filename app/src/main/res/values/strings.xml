@@ -75,4 +75,14 @@
     <string name="clock_weather_snow">Snow</string>
     <string name="clock_weather_storm">Thunderstorms</string>
     <string name="clock_weather_unknown">Conditions unavailable</string>
+    <string name="life_scale_sync_title">Scale sync</string>
+    <string name="life_scale_sync_share">Connect Health Connect</string>
+    <string name="life_scale_sync_disconnect">Stop scale sync</string>
+    <string name="life_scale_sync_privacy">Pandemonium copies new RENPHO Health weight and available body fat readings from Health Connect to your signed-in Personal Life history on the Pandemonium server. Connect only if RENPHO shares your own profile. You can stop future transfers in Personal Life or revoke Android access in Health Connect. Past readings remain in your history.</string>
+    <string name="life_scale_sync_background">Automatic sync is on</string>
+    <string name="life_scale_sync_foreground">Syncs when you open Scale</string>
+    <string name="life_scale_sync_permission">Allow weight access in Health Connect to resume sync</string>
+    <string name="life_scale_sync_unavailable">Scale sync is temporarily unavailable</string>
+    <string name="life_scale_sync_missing">Health Connect is unavailable on this device</string>
+    <string name="life_scale_sync_explain">Automatically save new RENPHO Health weigh-ins</string>
 </resources>
