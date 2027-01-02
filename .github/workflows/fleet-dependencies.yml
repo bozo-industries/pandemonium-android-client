@@ -49,7 +49,32 @@ jobs:
           \ === 'verified' && typeof review.rationale === 'string' && review.rationale.trim().length >= 40 &&\n\
           \    Array.isArray(review.evidence) && review.evidence.length > 0 &&\n    review.evidence.every(url =>\
           \ typeof url === 'string' && /^https:\\/\\//.test(url)) &&\n    Array.isArray(review.allowedFiles));\n\
-          }\nfunction classify(pr, commits, files, policy) {\n  if (!policy.requiredWorkflows.length) return 'no\
+          }\nfunction isReviewedGradleWrapperUpdate(pr, files, review, message) {\n\
+          \ \ return pr.user.login === 'dependabot[bot]' &&\n\
+          \ \ \ \ /^\\s*-?\\s*dependency-name:[ \\t]*gradle-wrapper[ \\t]*$/m.test(message) &&\n\
+          \ \ \ \ typeof review?.gradleWrapperJarSha256 === 'string' &&\n\
+          \ \ \ \ /^[0-9a-f]{64}$/.test(review.gradleWrapperJarSha256) &&\n\
+          \ \ \ \ files.length === 2 && files.every(file => file.status === 'modified') &&\n\
+          \ \ \ \ files.some(file => file.filename === 'gradle/wrapper/gradle-wrapper.jar') &&\n\
+          \ \ \ \ files.some(file => file.filename === 'gradle/wrapper/gradle-wrapper.properties');\n\
+          }\n\
+          async function verifyGradleWrapperJar(git, repo, commit, files, expectedSha256) {\n\
+          \ \ const treeSha = commit.commit.tree.sha;\n\
+          \ \ const {data: tree} = await git.getTree({...repo, tree_sha: treeSha, recursive: '1'});\n\
+          \ \ if (tree.sha !== treeSha || tree.truncated !== false || !Array.isArray(tree.tree)) return false;\n\
+          \ \ const entries = files.map(file => tree.tree.find(entry => entry.path === file.filename));\n\
+          \ \ if (!entries.every((entry, index) => entry?.mode === '100644' && entry.type === 'blob' &&\n\
+          \ \ \ \ entry.sha === files[index].sha && /^[0-9a-f]{40}$/.test(entry.sha))) return false;\n\
+          \ \ const jar = entries.find(entry => entry.path === 'gradle/wrapper/gradle-wrapper.jar');\n\
+          \ \ if (!Number.isSafeInteger(jar.size) || jar.size < 1 || jar.size > 131072) return false;\n\
+          \ \ const {data: blob} = await git.getBlob({...repo, file_sha: jar.sha});\n\
+          \ \ if (blob.sha !== jar.sha || blob.size !== jar.size || blob.encoding !== 'base64' ||\n\
+          \ \ \ \ typeof blob.content !== 'string' || blob.content.length > 180000) return false;\n\
+          \ \ const bytes = Buffer.from(blob.content, 'base64');\n\
+          \ \ return bytes.length === jar.size &&\n\
+          \ \ \ \ require('node:crypto').createHash('sha256').update(bytes).digest('hex') === expectedSha256;\n\
+          }\n\
+          function classify(pr, commits, files, policy) {\n  if (!policy.requiredWorkflows.length) return 'no\
           \ meaningful CI configured';\n  const review = reviewedUpdate(pr, policy);\n  const bot = pr.user.login\
           \ === 'dependabot[bot]';\n  const reviewedAuthor = review?.author === pr.user.login;\n  if (pr.state !==\
           \ 'open' || pr.draft || !bot && !reviewedAuthor) return 'not an open dependency PR approved by the agent';\n\
@@ -65,7 +90,8 @@ jobs:
           \ return 'agent compatibility review pending';\n  const versions = /^Bumps .+ from (v?\\d+\\.\\d+\\.\\\
           d+) to (v?\\d+\\.\\d+\\.\\d+)\\.$/m.exec(message);\n  if (!review && (!versions || !compatibleVersion(versions[1],\
           \ versions[2]))) return 'agent compatibility review pending';\n  if (!files.length || files.length > 50\
-          \ || files.some(file => file.status !== 'modified' ||\n    !policy.dependencyFiles.includes(file.filename)\
+          \ || files.some(file => file.status !== 'modified' ||\n    !policy.dependencyFiles.includes(file.filename)\n\
+          \ \ \ \ && !(file.filename === 'gradle/wrapper/gradle-wrapper.jar' && isReviewedGradleWrapperUpdate(pr, files, review, message))\
           \ && !(review?.allowedFiles.includes(file.filename) && /^\\.github\\/workflows\\/[^/]+\\.ya?ml$/.test(file.filename))))\
           \ return 'changes outside reviewed dependency files';\n  if (policy.deploymentQueue && files.some(file\
           \ => !file.filename.startsWith('.github/')) &&\n    (!bot || !versions || !compatibleVersion(versions[1],\
@@ -90,7 +116,12 @@ jobs:
           \ github.rest.pulls.get({...repo, pull_number: item.number});\n    summary.assessed++;\n    const commits\
           \ = await github.paginate(github.rest.pulls.listCommits, {...repo, pull_number: pr.number, per_page: 100});\n\
           \    const files = await github.paginate(github.rest.pulls.listFiles, {...repo, pull_number: pr.number,\
-          \ per_page: 100});\n    let held = classify(pr, commits, files, policy);\n    if (!held) {\n      for\
+          \ per_page: 100});\n    let held = classify(pr, commits, files, policy);\n\
+          \ \ \ \ if (!held && files.some(file => file.filename === 'gradle/wrapper/gradle-wrapper.jar')) {\n\
+          \ \ \ \ \ \ const review = reviewedUpdate(pr, policy);\n\
+          \ \ \ \ \ \ if (!await verifyGradleWrapperJar(github.rest.git, repo, commits[0], files, review.gradleWrapperJarSha256))\n\
+          \ \ \ \ \ \ \ \ held = 'Gradle wrapper JAR does not match the reviewed publisher checksum';\n\
+          \ \ \ \ }\n    if (!held) {\n      for\
           \ (const file of files.filter(file => file.filename.endsWith('/package.json') || file.filename === 'package.json'))\
           \ {\n        const get = async ref => JSON.parse(Buffer.from((await github.rest.repos.getContent({...repo,\
           \ path: file.filename, ref})).data.content, 'base64').toString('utf8'));\n        const before = await\
@@ -113,8 +144,9 @@ jobs:
           \ github.rest.repos.compareCommitsWithBasehead({...repo, basehead: `${branch.commit.sha}...${pr.head.sha}`});\n\
           \      if (comparison.behind_by !== 0 || comparison.status !== 'ahead') held = 'branch needs rebasing\
           \ and retesting';\n      const {data: fresh} = await github.rest.pulls.get({...repo, pull_number: pr.number});\n\
-          \      if (fresh.head.sha !== pr.head.sha || fresh.base.sha !== branch.commit.sha || fresh.mergeable !==\
-          \ true || fresh.mergeable_state !== 'clean') held = 'PR changed or mergeability not verified';\n    }\n\
+          \      if (fresh.head.sha !== pr.head.sha || fresh.base.ref !== policy.branch || fresh.base.sha !== pr.base.sha ||\n\
+          \ \ \ \ fresh.base.sha !== branch.commit.sha || fresh.mergeable !== true || fresh.mergeable_state !== 'clean')\n\
+          \ \ held = 'PR changed or mergeability not verified';\n    }\n\
           \    if (held) {summary.held.push({pr: pr.number, reason: held}); continue;}\n    if (!apply) {summary.held.push({pr:\
           \ pr.number, reason: 'eligible; audit mode'}); continue;}\n    let merged;\n    if (pr.user.login !==\
           \ 'dependabot[bot]') {\n      // Preserve the agent's verified signed commit and both identity fields.\n\

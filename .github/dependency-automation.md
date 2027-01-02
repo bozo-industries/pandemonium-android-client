@@ -6,6 +6,8 @@ Stable compatible dependency updates may merge after meaningful CI succeeds at t
 
 Major versions, pre-1.0 minor changes, maintainer changes, unusual versions and workflow edits require the agent to examine upstream changes and actual application usage. The agent records compatibility evidence in the administrator-controlled `DEPENDENCY_REVIEWS` repository variable. This JSON uses schema 1 and a `reviews` array; each entry binds `pr`, `head`, `base`, `compatibility: "verified"`, a substantive `rationale`, HTTPS `evidence` links, and `allowedFiles`. A review cannot substitute for CI. Workflow exceptions apply only to named existing workflow files; application-source migrations need separate tested commits.
 
+A signed Dependabot `gradle-wrapper` update that modifies only the wrapper JAR and properties also requires `gradleWrapperJarSha256` in its review entry. Set it to the lowercase SHA-256 from Gradle's published checksum for the reviewed version, and verify the distribution URL and SHA-256 in the properties against that release. The gate reads the two regular file entries from the reviewed commit tree and hashes the JAR bytes from GitHub without checking out or executing them. All existing CI and freshness checks still apply.
+
 Missing or failing CI, unresolved migrations, custom source changes and explicit hold labels are technical blockers for the agent to resolve. They are not a human review queue. Rebased or edited commits invalidate the recorded review.
 
 Set `DEPENDENCY_AUTOMATION_PAUSED=true` to pause merging. Manual workflow dispatch defaults to audit; schedules and completed CI can apply eligible updates. Privileged merge workflows never check out or run PR code.
